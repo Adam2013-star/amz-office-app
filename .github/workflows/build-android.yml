@@ -1,0 +1,66 @@
+name: Build AMZ-Office.apk
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare Capacitor Android project
+        run: |
+          mkdir -p android-build/www
+          echo '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>' > android-build/www/index.html
+          cd android-build
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --no-audit --no-fund
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.amz.office.accounting",
+            "appName": "مكتب AMZ",
+            "webDir": "www",
+            "server": {
+              "url": "https://amz-office.amz-business-and-consulting.workers.dev/",
+              "cleartext": false
+            }
+          }
+          EOF
+          npx cap add android
+          if [ -f ../icon.png ]; then
+            for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              mkdir -p "android/app/src/main/res/$dir"
+              cp ../icon.png "android/app/src/main/res/$dir/ic_launcher.png"
+              cp ../icon.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+              cp ../icon.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
+            done
+          fi
+
+      - name: Build APK
+        run: |
+          cd android-build/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../AMZ-Office.apk
+
+      - name: Upload AMZ-Office.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMZ-Office-Android
+          path: android-build/AMZ-Office.apk
