@@ -24,7 +24,7 @@ jobs:
         run: npm install
 
       - name: Build AMZ-Setup.exe
-        run: npm run dist
+        run: npx electron-builder --win nsis --publish never
 
       - name: Upload AMZ-Setup.exe artifact
         uses: actions/upload-artifact@v4
